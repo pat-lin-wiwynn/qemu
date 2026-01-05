@@ -1222,6 +1222,248 @@ static void catalina_bmc_i2c_init(AspeedMachineState *bmc)
     at24c_eeprom_init(i2c[15], 0x52, 8 * KiB);
 }
 
+/* Anacapa hardware value */
+#define ANACAPA_BMC_HW_STRAP1 0x00000040
+#define ANACAPA_BMC_HW_STRAP2 0x00000000
+
+#define ANACAPA_BMC_RAM_SIZE ASPEED_RAM_SIZE(2 * GiB)
+
+static void anacapa_bmc_i2c_init(AspeedMachineState *bmc)
+{
+    /* Reference from aspeed-bmc-facebook-anacapa.dts */
+
+    AspeedSoCState *soc = bmc->soc;
+    I2CBus *i2c[14] = {};
+    I2CSlave *i2c_mux;
+
+    for (int i = 0; i < 15; i++) {
+        if ((i == 2) || (i == 3)) {
+            continue;
+        }
+        i2c[i] = aspeed_i2c_get_bus(&soc->i2c, i);
+    }
+
+    // L Bridge Board
+    /* &i2c0 */
+    /* i2c-mux@70 (PCA9546) on i2c0 */
+    i2c_slave_create_simple(i2c[0], TYPE_PCA9546, 0x70);
+    /* i2c0mux0ch0 */
+    /* PEX90080@? - no model */
+    /* i2c0mux0ch1 */
+    /* PEX90080@6a - no model */
+    /* i2c0mux0ch2 */
+    /* LCMXO2@20 - no model */
+    /* i2c0mux0ch3 */
+    /* LCMXO2@? - no model */
+
+    // R Bridge Board
+    /* &i2c1 */
+    /* i2c-mux@70 (PCA9546) on i2c1 */
+    i2c_slave_create_simple(i2c[1], TYPE_PCA9546, 0x70);
+    /* i2c1mux0ch0 */
+    /* PEX90080@? - no model */
+    /* i2c1mux0ch1 */
+    /* PEX90080@6a - no model */
+    /* i2c1mux0ch2 */
+    /* LCMXO2@20 - no model */
+    /* i2c1mux0ch3 */
+    /* LCMXO2@? - no model */
+
+    // MB - E1.S
+    /* &i2c4 */
+    /* i2c-mux@70 (PCA9548) on i2c4 */
+    i2c_slave_create_simple(i2c[4], TYPE_PCA9548, 0x70);
+    /* i2c4mux0ch0 */
+    /* nvme_boot@6a - no model */
+    /* i2c4mux0ch1 */
+    /* nvme_2@6a - no model */
+    /* i2c4mux0ch2 */
+    /* nvme_3@6a - no model */
+    /* i2c4mux0ch3 */
+    /* nvme_4@6a - no model */
+    /* i2c4mux0ch4 */
+    /* nvme_5@6a - no model */
+
+    // AMC
+    /* &i2c5 */
+
+    // MB
+    /* &i2c6 */
+    /* eeprom@50 */
+    at24c_eeprom_init(i2c[6], 0x50, 256 * KiB);
+    /* LFMXO5@20 - no model */
+    /* LFMXO5@? - no model */
+    /* RMC@? - no model */
+    
+    // SCM
+    /* &i2c7 */
+    /* LCMXO3D@40 - no model */
+
+    // MB - PDB
+    /* &i2c8 */
+    /* i2c-mux@72 (PCA9546) on i2c8 */
+    i2c_mux = i2c_slave_create_simple(i2c[8], TYPE_PCA9546, 0x72);
+    /* i2c8mux0ch0 */
+    /* io_expander0 - pca9555@22 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0),
+                            TYPE_PCA9552, 0x22);
+    /* io_expander1 - pca9555@24 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0),
+                            TYPE_PCA9552, 0x24);
+    /* eeprom@50 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 0), 0x50, 128 * KiB);
+    /* tmp432@4c - no model */
+    /* tmp432@4d - no model */
+    /* adc128d818@1f - no model */
+    /* max31790@2b - no model */
+    /* ltc4287@42 - no model */
+    /* ltc4287@43 - no model */
+    /* ltc4287@44 - no model */
+    /* ltc4287@45 - no model */
+    /* e50sn12051@23 - no model */
+    /* q54sn120a@60 - no model */
+
+    /* i2c8mux0ch1 */
+    /* io_expander0 - pca9555@22 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 1),
+                            TYPE_PCA9552, 0x22);
+    /* io_expander1 - pca9555@24 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 1),
+                            TYPE_PCA9552, 0x24);
+    /* eeprom@50 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 1), 0x50, 128 * KiB);
+    /* temperature-sensor@48 - tmp75 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 1), TYPE_TMP75, 0x48);
+    /* tmp432@4c - no model */
+    /* max31790@2b - no model */
+    /* max31790@2f - no model */
+    /* ltc4287@40 - no model */
+    /* ltc4287@41 - no model */
+    /* ltc4287@45 - no model */
+    /* q54sn120a@60 - no model */
+
+    // SCM
+    /* &i2c9 */
+    /* eeprom@50 */
+    at24c_eeprom_init(i2c[9], 0x50, 128 * KiB);
+    /* eeprom@56 */
+    at24c_eeprom_init(i2c[9], 0x56, 64 * KiB);
+    /* temperature-sensor@4b - tpm75 */
+    i2c_slave_create_simple(i2c[9], TYPE_TMP75, 0x4b);
+    /* LCMXO3D@23 - no model */
+
+    // R Bridge Board
+    /* &i2c10 */
+    /* i2c-mux@71 (PCA9548) on i2c10 */
+    i2c_mux = i2c_slave_create_simple(i2c[10], TYPE_PCA9548, 0x71);
+    /* i2c10mux0ch0 */
+    /* fe_ocp_nic - no model */
+    /* i2c10mux0ch1 */
+    /* be_ocp_nic0 - no model */
+    /* i2c10mux0ch2 */
+    /* be_ocp_nic1 - no model */
+    /* i2c10mux0ch3 */
+    /* be_ocp_nic2 - no model */
+    /* i2c10mux0ch4 */
+    /* be_ocp_nic3 - no model */
+    /* i2c10mux0ch5 */
+    /* io_expander0 - pca9555@22 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 5),
+                            TYPE_PCA9552, 0x22);
+    /* eeprom@52 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 5), 0x52, 256 * KiB);
+    /* tmp432@4c - no model */
+    /* i2c10mux0ch6 */
+    /* tmp432@4c - no model */
+    /* i2c10mux0ch7 */
+    /* rc190004a@6c - no model */
+    /* rc190004a@65 - no model */
+    /* rc190004a@67 - no model */
+    /* rc190004a@6f - no model */
+    /* rc190004a@6d - no model */
+    /* mp2985@? - no model */
+
+    // L Bridge Board
+    /* &i2c11 */
+    /* i2c-mux@71 (PCA9548) on i2c11 */
+    i2c_mux = i2c_slave_create_simple(i2c[11], TYPE_PCA9548, 0x71);
+    /* i2c11mux0ch0 */
+    /* fe_ocp_nic - no model */
+    /* i2c11mux0ch1 */
+    /* be_ocp_nic0 - no model */
+    /* i2c11mux0ch2 */
+    /* be_ocp_nic1 - no model */
+    /* i2c11mux0ch3 */
+    /* be_ocp_nic2 - no model */
+    /* i2c11mux0ch4 */
+    /* be_ocp_nic3 - no model */
+    /* i2c11mux0ch5 */
+    /* io_expander0 - pca9555@22 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 5),
+                            TYPE_PCA9552, 0x22);
+    /* eeprom@52 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 5), 0x52, 256 * KiB);
+    /* tmp432@4c - no model */
+    /* i2c11mux0ch6 */
+    /* tmp432@4c - no model */
+    /* i2c11mux0ch7 */
+    /* rc190004a@6c - no model */
+    /* rc190004a@65 - no model */
+    /* rc190004a@67 - no model */
+    /* rc190004a@6f - no model */
+    /* rc190004a@6d - no model */
+    /* mp2985@? - no model */
+    
+    // Debug Card
+    /* &i2c12 */
+
+    // MB
+    /* &i2c13 */
+    /* LFMXO5@? - no model */
+    /* i2c-mux@70 (PCA9548) on i2c13 */
+    i2c_mux = i2c_slave_create_simple(i2c[13], TYPE_PCA9548, 0x70);
+    /* i2c13mux0ch0 */
+    /* temperature-sensor@48 - tpm75 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0), TYPE_TMP75, 0x48);
+    /* temperature-sensor@4a - tpm75 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0), TYPE_TMP75, 0x4a);
+    /* temperature-sensor@4b - tpm75 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0), TYPE_TMP75, 0x4b);
+    /* temperature-sensor@4d - tpm75 */
+    i2c_slave_create_simple(pca954x_i2c_get_bus(i2c_mux, 0), TYPE_TMP75, 0x4d);
+    /* i2c13mux0ch1 */
+    /* eeprom@53 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 1), 0x53, 256 * KiB);
+    /* i2c13mux0ch2 */
+    /* USB2513B@50 - no model */
+    /* i2c13mux0ch3 */
+    /* adc128d818@1f - no model */
+    /* i2c13mux0ch4 */
+    /* eeprom@51 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 4), 0x51, 256 * KiB);
+    /* i2c13mux0ch5 */
+    /* rc190008a@6f - no model */
+    /* rc190008a@6c - no model */
+    /* rc190004a@65 - no model */
+    /* rc31312a@58 - no model */
+    /* eeprom@50 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 5), 0x50, 64 * KiB);
+    /* i2c13mux0ch6 */
+    /* mp2869@60 - no model */
+    /* mp29612@62 - no model */
+    /* mp29612@64 - no model */
+    /* mpq8786@46 - no model */
+    /* mpq8785@47 - no model */
+    /* i2c13mux0ch7 */
+    /* eeprom@50 */
+    at24c_eeprom_init(pca954x_i2c_get_bus(i2c_mux, 7), 0x50, 64 * KiB);
+    /* nfc@28 - no model */
+
+    // SCM
+    /* &i2c14 */
+    /* prot@28 - no model */
+}
+
 static void bletchley_bmc_i2c_init(AspeedMachineState *bmc)
 {
     AspeedSoCState *soc = bmc->soc;
@@ -1863,6 +2105,28 @@ static void aspeed_machine_catalina_class_init(ObjectClass *oc,
     aspeed_machine_ast2600_class_emmc_init(oc);
 }
 
+static void aspeed_machine_anacapa_class_init(ObjectClass *oc,
+                                               const void *data)
+{
+    MachineClass *mc = MACHINE_CLASS(oc);
+    AspeedMachineClass *amc = ASPEED_MACHINE_CLASS(oc);
+
+    mc->desc       = "Facebook Anacapa BMC (Cortex-A7)";
+    amc->soc_name  = "ast2600-a3";
+    amc->hw_strap1 = ANACAPA_BMC_HW_STRAP1;
+    amc->hw_strap2 = ANACAPA_BMC_HW_STRAP2;
+    amc->fmc_model = "w25q01jvq";
+    amc->spi_model = NULL;
+    amc->num_cs    = 2;
+    amc->spi2_model = "mx66u51235f";
+    amc->num_cs2   = 1;
+    amc->macs_mask = ASPEED_MAC0_ON | ASPEED_MAC2_ON;
+    amc->i2c_init  = anacapa_bmc_i2c_init;
+    mc->auto_create_sdcard = true;
+    mc->default_ram_size = ANACAPA_BMC_RAM_SIZE;
+    aspeed_machine_class_init_cpus_defaults(mc);
+}
+
 #define GB200NVL_BMC_RAM_SIZE ASPEED_RAM_SIZE(1 * GiB)
 
 static void aspeed_machine_gb200nvl_class_init(ObjectClass *oc,
@@ -2188,6 +2452,10 @@ static const TypeInfo aspeed_machine_types[] = {
         .name          = MACHINE_TYPE_NAME("catalina-bmc"),
         .parent        = TYPE_ASPEED_MACHINE,
         .class_init    = aspeed_machine_catalina_class_init,
+    }, {
+        .name          = MACHINE_TYPE_NAME("anacapa-bmc"),
+        .parent        = TYPE_ASPEED_MACHINE,
+        .class_init    = aspeed_machine_anacapa_class_init,
     }, {
         .name          = MACHINE_TYPE_NAME("fby35-bmc"),
         .parent        = MACHINE_TYPE_NAME("ast2600-evb"),
